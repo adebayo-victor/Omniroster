@@ -27,10 +27,36 @@ export default function App() {
   const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
   const [showAdminLogin, setShowAdminLogin] = useState<boolean>(false);
 
+  useEffect(() => {
+    // Independent background initialization
+    (async () => {
+      try {
+        await Promise.all([
+          seedInitialDataIfNeeded(),
+          loadFaceApiModels().catch((err) => {
+            console.warn('[App] Background face-api model preload notice:', err);
+          }),
+        ]);
+      } catch (err) {
+        console.error('[App] Background initialization error:', err);
+      } finally {
+        setIsReady(true);
+      }
+    })();
+  }, []);
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-blue-500 selection:text-white">
+      {/* 0. ANIMATED STARTUP WELCOME SCREEN */}
+      {showWelcome && (
+        <StartupWelcomeScreen
+          isReady={isReady}
+          onContinue={() => setShowWelcome(false)}
+        />
+      )}
+
       {/* 1. EMPLOYEE HOME SCREEN */}
-      {mode === 'employee_home' && (
+      {!showWelcome && mode === 'employee_home' && (
         <EmployeeHome
           onSelectFolder={(folder) => {
             setSelectedFolder(folder);
@@ -41,7 +67,7 @@ export default function App() {
       )}
 
       {/* 2. PUNCH-IN FLOW (FACE SCAN -> MATCH INFO -> APPROVE -> STATUS) */}
-      {mode === 'punch_in' && selectedFolder && (
+      {!showWelcome && mode === 'punch_in' && selectedFolder && (
         <PunchInFlow
           folder={selectedFolder}
           onBack={() => {
@@ -52,7 +78,7 @@ export default function App() {
       )}
 
       {/* 3. ADMIN MANAGEMENT (MICROSOFT WORD-STYLE RIBBON UI) */}
-      {mode === 'admin' && (
+      {!showWelcome && mode === 'admin' && (
         <AdminLayout
           onExitAdmin={() => {
             setMode('employee_home');

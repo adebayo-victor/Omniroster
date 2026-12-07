@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   KeyRound,
@@ -25,6 +25,104 @@ export const SecuritySection: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Encryption state
+  const [encStatus, setEncStatus] = useState<{ isConfigured: boolean; isUnlocked: boolean } | null>(null);
+  const [encryptionPassphrase, setEncryptionPassphrase] = useState('');
+  const [encryptionConfirm, setEncryptionConfirm] = useState('');
+  const [encLoading, setEncLoading] = useState(false);
+  const [encSuccess, setEncSuccess] = useState<string | null>(null);
+  const [encError, setEncError] = useState<string | null>(null);
+
+  const checkEncryptionStatus = async () => {
+    try {
+      const res = await fetch('/api/encryption/status');
+      if (res.ok) {
+        const data = await res.json();
+        setEncStatus(data);
+      }
+    } catch (err) {
+      console.warn('[SecuritySection] Encryption status check failed:', err);
+    }
+  };
+
+  useEffect(() => {
+    checkEncryptionStatus();
+  }, []);
+
+  const handleSetupEncryption = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEncSuccess(null);
+    setEncError(null);
+
+    if (encryptionPassphrase.length < 6) {
+      setEncError('Passphrase must be at least 6 characters long.');
+      return;
+    }
+    if (encryptionPassphrase !== encryptionConfirm) {
+      setEncError('Passphrases do not match.');
+      return;
+    }
+
+    setEncLoading(true);
+    try {
+      const res = await fetch('/api/encryption/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: encryptionPassphrase }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to configure encryption');
+
+      setEncSuccess('Local data encryption (AES-256-GCM) configured and unlocked successfully.');
+      setEncryptionPassphrase('');
+      setEncryptionConfirm('');
+      await checkEncryptionStatus();
+    } catch (err: any) {
+      setEncError(err.message || 'Encryption setup error');
+    } finally {
+      setEncLoading(false);
+    }
+  };
+
+  const handleUnlockEncryption = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEncSuccess(null);
+    setEncError(null);
+
+    setEncLoading(true);
+    try {
+      const res = await fetch('/api/encryption/unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: encryptionPassphrase }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to unlock database');
+
+      setEncSuccess('Database unlocked successfully. Biometric descriptors and attendance records decrypted in memory.');
+      setEncryptionPassphrase('');
+      await checkEncryptionStatus();
+    } catch (err: any) {
+      setEncError(err.message || 'Unlock error');
+    } finally {
+      setEncLoading(false);
+    }
+  };
+
+  const handleLockEncryption = async () => {
+    setEncSuccess(null);
+    setEncError(null);
+    try {
+      const res = await fetch('/api/encryption/lock', { method: 'POST' });
+      if (res.ok) {
+        setEncSuccess('Database locked successfully. In-memory encryption key cleared.');
+        await checkEncryptionStatus();
+      }
+    } catch (err: any) {
+      setEncError('Failed to lock database');
+    }
+  };
 
   const handleUpdatePin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,7 +193,7 @@ export const SecuritySection: React.FC = () => {
               Security & Admin Credentials
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Manage Master Administrator PIN and terminal privacy settings
+              Manage Master Administrator PIN and local data encryption
             </p>
           </div>
         </div>
@@ -222,6 +320,125 @@ export const SecuritySection: React.FC = () => {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Local Data Encryption (AES-256-GCM) Card */}
+      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        <h3 className="font-bold text-slate-900 dark:text-white text-sm mb-1 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          Local Data Encryption (AES-256-GCM)
+        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          Protect sensitive biometric facial descriptors and attendance logs in IndexedDB using native Web Crypto API encryption (AES-256-GCM and PBKDF2).
+        </p>
+
+        {encSuccess && (
+          <div className="mb-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{encSuccess}</span>
+          </div>
+        )}
+
+        {encError && (
+          <div className="mb-4 p-3 rounded-lg bg-rose-50 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{encError}</span>
+          </div>
+        )}
+
+        {encStatus && !encStatus.isConfigured && (
+          <form onSubmit={handleSetupEncryption} className="space-y-4 max-w-md">
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
+              <strong>Warning:</strong> If you lose your encryption passphrase, encrypted data cannot be recovered. There is no backdoor.
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                New Encryption Passphrase (min 6 chars) *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={encryptionPassphrase}
+                onChange={(e) => setEncryptionPassphrase(e.target.value)}
+                placeholder="Enter passphrase..."
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Confirm Passphrase *
+              </label>
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={encryptionConfirm}
+                onChange={(e) => setEncryptionConfirm(e.target.value)}
+                placeholder="Confirm passphrase..."
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={encLoading}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+            >
+              {encLoading ? 'Configuring Encryption...' : 'Enable Local Encryption'}
+            </button>
+          </form>
+        )}
+
+        {encStatus && encStatus.isConfigured && !encStatus.isUnlocked && (
+          <form onSubmit={handleUnlockEncryption} className="space-y-4 max-w-md">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold text-[11px] border border-amber-500/20">
+                Encrypted & Locked
+              </span>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Enter Encryption Passphrase to Unlock *
+              </label>
+              <input
+                type="password"
+                required
+                value={encryptionPassphrase}
+                onChange={(e) => setEncryptionPassphrase(e.target.value)}
+                placeholder="Enter passphrase..."
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={encLoading}
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer disabled:opacity-50"
+            >
+              {encLoading ? 'Unlocking...' : 'Unlock Database'}
+            </button>
+          </form>
+        )}
+
+        {encStatus && encStatus.isConfigured && encStatus.isUnlocked && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px] border border-emerald-500/20 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Encrypted & Unlocked (Key in Memory)
+              </span>
+              <button
+                onClick={handleLockEncryption}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock Database</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Derived AES-256 key is held securely in memory. Locking clears the key immediately.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Security Info Card */}

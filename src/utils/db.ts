@@ -7,6 +7,87 @@ import {
   type RosterOptimizationResult,
   DEFAULT_SHIFT_DEFINITIONS,
 } from './rosterAlgorithm';
+import {
+  getActiveEncryptionKey,
+  setActiveEncryptionKey,
+  getStoredSalt,
+  setStoredSalt,
+  isEncryptionUnlocked,
+  lockEncryption,
+  generateSalt,
+  deriveEncryptionKey,
+  encryptData,
+  decryptData,
+} from './encryption';
+
+async function encryptEmployee(emp: Employee): Promise<Employee> {
+  const key = getActiveEncryptionKey();
+  if (!key || !emp.faceDescriptor) return emp;
+  const encrypted = await encryptData(emp.faceDescriptor, key);
+  return {
+    ...emp,
+    faceDescriptor: encrypted as any,
+  };
+}
+
+async function decryptEmployee(emp: Employee): Promise<Employee> {
+  const key = getActiveEncryptionKey();
+  if (!emp.faceDescriptor) return emp;
+  if (typeof emp.faceDescriptor === 'object' && emp.faceDescriptor !== null && 'ciphertext' in emp.faceDescriptor && 'iv' in emp.faceDescriptor) {
+    if (!key) {
+      throw new Error('Database is locked. Encryption passphrase required to decrypt biometric descriptors.');
+    }
+    const decrypted = await decryptData(emp.faceDescriptor as any, key);
+    return {
+      ...emp,
+      faceDescriptor: decrypted,
+    };
+  }
+  return emp;
+}
+
+async function encryptAttendance(rec: AttendanceRecord): Promise<AttendanceRecord> {
+  const key = getActiveEncryptionKey();
+  if (!key || !rec.snapshotBase64) return rec;
+  const encrypted = await encryptData(rec.snapshotBase64, key);
+  return {
+    ...rec,
+    snapshotBase64: encrypted as any,
+  };
+}
+
+async function decryptAttendance(rec: AttendanceRecord): Promise<AttendanceRecord> {
+  const key = getActiveEncryptionKey();
+  if (!rec.snapshotBase64) return rec;
+  if (typeof rec.snapshotBase64 === 'object' && rec.snapshotBase64 !== null && 'ciphertext' in rec.snapshotBase64 && 'iv' in rec.snapshotBase64) {
+    if (!key) {
+      throw new Error('Database is locked. Encryption passphrase required to decrypt attendance records.');
+    }
+    const decrypted = await decryptData(rec.snapshotBase64 as any, key);
+    return {
+      ...rec,
+      snapshotBase64: decrypted,
+    };
+  }
+  return rec;
+}
+
+async function getEmployeeSecure(db: any, id: string): Promise<Employee | undefined> {
+  const emp = await db.get('employees', id);
+  return emp ? await decryptEmployee(emp) : undefined;
+}
+
+async function getAllEmployeesSecure(db: any): Promise<Employee[]> {
+  const emps = await db.getAll('employees');
+  return await Promise.all(emps.map(decryptEmployee));
+}
+
+async function getAllAttendanceSecure(db: any): Promise<AttendanceRecord[]> {
+  const atts = await db.getAll('attendance');
+  return await Promise.all(atts.map(decryptAttendance));
+}
+
+
 
 export interface Employee {
   id: string;
@@ -49,9 +130,11 @@ export interface AttendanceRecord {
 }
 
 export interface SettingsRecord {
-  id: 'admin_pin';
-  pin: string;
-  isFirstLogin: boolean;
+  id: 'admin_pin' | 'encryption_config';
+  pin?: string;
+  isFirstLogin?: boolean;
+  salt?: number[];
+  isEnabled?: boolean;
 }
 
 interface OmniRosterDB extends DBSchema {
@@ -107,6 +190,12 @@ export function getDB(): Promise<IDBPDatabase<OmniRosterDB>> {
  */
 export async function seedInitialDataIfNeeded(): Promise<void> {
   const db = await getDB();
+
+  // Load encryption salt if configured
+  const encConfig = await db.get('settings', 'encryption_config' as any);
+  if (encConfig && encConfig.salt) {
+    setStoredSalt(new Uint8Array(encConfig.salt));
+  }
 
   // 1. Settings / Admin PIN
   const existingSettings = await db.get('settings', 'admin_pin');
@@ -174,7 +263,8 @@ export async function seedInitialDataIfNeeded(): Promise<void> {
 
     const tx = db.transaction('employees', 'readwrite');
     for (const emp of seedEmployees) {
-      await tx.store.put(emp);
+      const secured = await encryptEmployee(emp);
+      await tx.store.put(secured);
     }
     await tx.done;
   }
@@ -283,7 +373,8 @@ export async function seedInitialDataIfNeeded(): Promise<void> {
 
     const tx = db.transaction('attendance', 'readwrite');
     for (const a of seedAttendance) {
-      await tx.store.put(a);
+      const secured = await encryptAttendance(a);
+      await tx.store.put(secured);
     }
     await tx.done;
   }
@@ -336,6 +427,105 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
   };
 
   try {
+    // -------------------------------------------------------------
+    // 0. Local Data Encryption API (AES-256-GCM / PBKDF2)
+    // -------------------------------------------------------------
+    if (path === '/api/encryption/status' && method === 'GET') {
+      const encConfig = await db.get('settings', 'encryption_config' as any);
+      return new Response(
+        JSON.stringify({
+          isConfigured: !!encConfig && !!encConfig.salt,
+          isUnlocked: isEncryptionUnlocked(),
+        }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+
+    if (path === '/api/encryption/setup' && method === 'POST') {
+      const body = (await request.json()) as { passphrase?: string };
+      if (!body.passphrase || body.passphrase.length < 6) {
+        return new Response(
+          JSON.stringify({ error: 'Encryption passphrase must be at least 6 characters long.' }),
+          { status: 400, headers: jsonHeaders }
+        );
+      }
+
+      const existingConfig = await db.get('settings', 'encryption_config' as any);
+      if (existingConfig && existingConfig.salt) {
+        return new Response(
+          JSON.stringify({ error: 'Encryption is already configured. Use unlock instead.' }),
+          { status: 400, headers: jsonHeaders }
+        );
+      }
+
+      const salt = generateSalt();
+      const key = await deriveEncryptionKey(body.passphrase, salt);
+      setActiveEncryptionKey(key);
+      setStoredSalt(salt);
+
+      await db.put('settings', {
+        id: 'encryption_config' as any,
+        salt: Array.from(salt),
+        isEnabled: true,
+      } as any);
+
+      return new Response(
+        JSON.stringify({ success: true, message: 'Local data encryption configured and unlocked successfully.' }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+
+    if (path === '/api/encryption/unlock' && method === 'POST') {
+      const body = (await request.json()) as { passphrase?: string };
+      if (!body.passphrase) {
+        return new Response(
+          JSON.stringify({ error: 'Encryption passphrase is required.' }),
+          { status: 400, headers: jsonHeaders }
+        );
+      }
+
+      const encConfig = await db.get('settings', 'encryption_config' as any);
+      if (!encConfig || !encConfig.salt) {
+        return new Response(
+          JSON.stringify({ error: 'Encryption is not configured yet.' }),
+          { status: 400, headers: jsonHeaders }
+        );
+      }
+
+      try {
+        const salt = new Uint8Array(encConfig.salt);
+        const key = await deriveEncryptionKey(body.passphrase, salt);
+        setActiveEncryptionKey(key);
+        setStoredSalt(salt);
+
+        // Test decryption on existing employees
+        const emps = await db.getAll('employees');
+        for (const e of emps) {
+          await decryptEmployee(e);
+          break;
+        }
+
+        return new Response(
+          JSON.stringify({ success: true, message: 'Database unlocked successfully.' }),
+          { status: 200, headers: jsonHeaders }
+        );
+      } catch (err) {
+        lockEncryption();
+        return new Response(
+          JSON.stringify({ error: 'Invalid encryption passphrase. Decryption failed.' }),
+          { status: 401, headers: jsonHeaders }
+        );
+      }
+    }
+
+    if (path === '/api/encryption/lock' && method === 'POST') {
+      lockEncryption();
+      return new Response(
+        JSON.stringify({ success: true, message: 'Database locked successfully.' }),
+        { status: 200, headers: jsonHeaders }
+      );
+    }
+
     // -------------------------------------------------------------
     // 1. Settings & Admin Authentication
     // -------------------------------------------------------------
@@ -423,7 +613,7 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
     // 2. Employee CRUD API
     // -------------------------------------------------------------
     if (path === '/api/employees' && method === 'GET') {
-      const employees = await db.getAll('employees');
+      const employees = await getAllEmployeesSecure(db);
       return new Response(JSON.stringify({ employees }), {
         status: 200,
         headers: jsonHeaders,
@@ -452,7 +642,8 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         createdAt: new Date().toISOString(),
       };
 
-      await db.put('employees', newEmployee);
+      const secured = await encryptEmployee(newEmployee);
+      await db.put('employees', secured);
       return new Response(JSON.stringify({ success: true, employee: newEmployee }), {
         status: 201,
         headers: jsonHeaders,
@@ -465,7 +656,7 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         ? path.replace('/api/employees/', '').trim()
         : String(updates.id || '').trim();
 
-      const existing = await db.get('employees', id);
+      const existing = await getEmployeeSecure(db, id);
       if (!existing) {
         return new Response(
           JSON.stringify({ error: 'Employee not found' }),
@@ -482,7 +673,8 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         profilePhotoBase64: updates.profilePhotoBase64 !== undefined ? updates.profilePhotoBase64 : existing.profilePhotoBase64,
       };
 
-      await db.put('employees', updated);
+      const secured = await encryptEmployee(updated);
+      await db.put('employees', secured);
       return new Response(JSON.stringify({ success: true, employee: updated }), {
         status: 200,
         headers: jsonHeaders,
@@ -587,7 +779,7 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         config: RosterConstraintConfig;
       };
 
-      const allEmployees = await db.getAll('employees');
+      const allEmployees = await getAllEmployeesSecure(db);
       const candidatePool = body.employeeIds && body.employeeIds.length > 0
         ? allEmployees.filter((e) => body.employeeIds!.includes(e.id))
         : allEmployees;
@@ -630,14 +822,14 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         );
       }
 
-      const employee = await db.get('employees', body.employeeId);
+      const employee = await getEmployeeSecure(db, body.employeeId);
       const employeeName = employee?.fullName || body.employeeName || 'Unknown Employee';
 
       const now = new Date();
       const todayDateStr = now.toISOString().split('T')[0];
 
       // Duplicate Check-In Detection:
-      const allAttendance = await db.getAll('attendance');
+      const allAttendance = await getAllAttendanceSecure(db);
       const existingPunchToday = allAttendance.find(
         (a) =>
           a.employeeId === body.employeeId &&
@@ -710,7 +902,8 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
         matchedConfidence: body.matchedConfidence || 95,
       };
 
-      await db.put('attendance', record);
+      const securedRecord = await encryptAttendance(record);
+      await db.put('attendance', securedRecord);
       return new Response(JSON.stringify({ success: true, record }), {
         status: 201,
         headers: jsonHeaders,
@@ -723,7 +916,7 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
       const dateTo = url.searchParams.get('dateTo') || '';
       const statusParam = url.searchParams.get('status')?.toLowerCase() || 'all';
 
-      let records = await db.getAll('attendance');
+      let records = await getAllAttendanceSecure(db);
 
       records.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
@@ -763,7 +956,7 @@ export async function handleLoopbackApi(request: Request): Promise<Response> {
       const colsParam = url.searchParams.get('columns') || 'name,folder,datetime,status';
       const colList = colsParam.split(',').map((c) => c.trim().toLowerCase());
 
-      let records = await db.getAll('attendance');
+      let records = await getAllAttendanceSecure(db);
       records.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
       if (searchParam) {
