@@ -3,15 +3,26 @@ import { EmployeeHome } from './components/EmployeeHome';
 import { PunchInFlow } from './components/PunchInFlow';
 import { AdminLogin } from './components/AdminLogin';
 import { AdminLayout } from './components/AdminLayout';
-import { StartupWelcomeScreen } from './components/StartupWelcomeScreen';
-import { seedInitialDataIfNeeded, type Folder } from './utils/db';
+import { LicensingAdminApp } from './components/LicensingAdminApp';
 import { loadFaceApiModels } from './utils/biometrics';
+import type { Folder } from './utils/db';
 
 type AppMode = 'employee_home' | 'punch_in' | 'admin';
 
 export default function App() {
-  const [showWelcome, setShowWelcome] = useState<boolean>(true);
-  const [isReady, setIsReady] = useState<boolean>(false);
+  const isLicensingAdminRoute = window.location.pathname === '/licensing-admin';
+
+  useEffect(() => {
+    // Preload face-api models in the background immediately upon app mount for lightning-fast punch-in responsiveness
+    loadFaceApiModels().catch((err) => {
+      console.warn('[App] Background biometric model preload notice:', err);
+    });
+  }, []);
+
+  if (isLicensingAdminRoute) {
+    return <LicensingAdminApp />;
+  }
+
   const [mode, setMode] = useState<AppMode>('employee_home');
   const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
   const [showAdminLogin, setShowAdminLogin] = useState<boolean>(false);
