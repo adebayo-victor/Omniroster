@@ -15,7 +15,7 @@ import {
 // Branding (change these two lines if you ever need to)
 // ---------------------------------------------------------------------------
 const LOGO_SRC = '/pwa-192x192.png'; // same image used as the web/app icon
-const POWERED_BY_NAME = 'Techlite';
+const POWERED_BY_NAME = 'Deck Lights';
 
 // ---------------------------------------------------------------------------
 // Animation timeline (milliseconds)
@@ -278,7 +278,7 @@ export const StartupWelcomeScreen: React.FC<StartupWelcomeScreenProps> = ({
       {/* ============ "POWERED BY" MOMENT ============ */}
       {exiting && (
         <div className="fixed inset-0 z-20 flex flex-col items-center justify-center pointer-events-none">
-          <div aria-hidden className="absolute w-72 h-28 bg-sky-500/10 blur-3xl rounded-full" />
+          <div aria-hidden className="absolute w-72 h-28 bg-amber-500/15 blur-3xl rounded-full" />
           <p
             className="omni-fade-up relative text-[11px] sm:text-xs tracking-[0.4em] uppercase text-slate-500"
             style={{ animationDelay: '150ms' }}
@@ -293,8 +293,12 @@ export const StartupWelcomeScreen: React.FC<StartupWelcomeScreenProps> = ({
           </p>
           <div
             aria-hidden
-            className="omni-beam relative mt-6 h-px w-48 sm:w-72 bg-gradient-to-r from-transparent via-sky-400 to-transparent"
-            style={{ animationDelay: '700ms' }}
+            className="omni-beam relative mt-6 h-px w-48 sm:w-72"
+            style={{
+              animationDelay: '700ms',
+              background:
+                'linear-gradient(90deg, transparent, #fbbf24 35%, #f97316 50%, #fbbf24 65%, transparent)',
+            }}
           />
         </div>
       )}
