@@ -15,7 +15,7 @@ import {
 // Branding (change these two lines if you ever need to)
 // ---------------------------------------------------------------------------
 const LOGO_SRC = '/pwa-192x192.png'; // same image used as the web/app icon
-const POWERED_BY_NAME = 'Deck Lights';
+const POWERED_BY_NAME = 'Techlite';
 
 // ---------------------------------------------------------------------------
 // Animation timeline (milliseconds)
