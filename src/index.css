@@ -95,11 +95,66 @@
   animation: omni-app-enter 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Warm glow at the top that slowly breathes once it has warmed up */
+@keyframes omni-warm {
+  0%, 100% { opacity: 0.75; transform: scale(1); }
+  50%      { opacity: 1;    transform: scale(1.06); }
+}
+.omni-warm {
+  animation: omni-warm 5s ease-in-out infinite;
+  transform-origin: 50% 0%;
+}
+
+/* Plain-English bubble pops up above a feature card */
+@keyframes omni-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.92); }
+  to   { opacity: 1; transform: none; }
+}
+.omni-pop {
+  animation: omni-pop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* "Look here" ping on the highlighted card */
+@keyframes omni-ping {
+  0%   { transform: scale(1);   opacity: 0.7; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.omni-ping {
+  animation: omni-ping 1400ms cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Streak of light that sweeps across a card (staggered card to card) */
+@keyframes omni-streak {
+  0%   { transform: translateX(-140%) skewX(-18deg); opacity: 0; }
+  20%  { opacity: 1; }
+  100% { transform: translateX(300%) skewX(-18deg); opacity: 0; }
+}
+.omni-streak {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(253, 230, 138, 0.30),
+    rgba(249, 115, 22, 0.14),
+    transparent
+  );
+  animation: omni-streak 1100ms ease-in-out both;
+}
+
 /* Respect "reduce motion" settings */
 @media (prefers-reduced-motion: reduce) {
   .omni-logo-in,
   .omni-ring,
   .omni-float,
+  .omni-warm,
+  .omni-pop,
+  .omni-ping,
+  .omni-streak,
   .omni-fade-up,
   .omni-shimmer-text,
   .omni-beam,
