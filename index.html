@@ -1,82 +1,108 @@
-<!doctype html>
-<html lang="en" class="dark">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>OmniRoster OS - Offline Biometric Attendance</title>
-    <meta name="description" content="Offline-first biometric attendance Progressive Web App with face recognition, Service Worker API gateway, and roster management." />
-    <meta name="theme-color" content="#0f172a" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="OmniRoster" />
-    <meta property="og:title" content="OmniRoster OS" />
-    <meta property="og:description" content="Offline-first biometric attendance Progressive Web App with face recognition and roster management." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-      />
-    </noscript>
-    <script>
-      // Self-recovery: if an old cached version of the app points to script files that
-      // no longer exist, drop the old service worker + Cache Storage and reload once.
-      // IndexedDB (members, attendance, faces) is NOT touched.
-      (function () {
-        var KEY = 'omniroster_recovery_attempted';
-        function recover() {
-          try {
-            if (sessionStorage.getItem(KEY)) return;
-            sessionStorage.setItem(KEY, '1');
-          } catch (e) {}
-          var tasks = [];
-          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
-            tasks.push(
-              navigator.serviceWorker.getRegistrations().then(function (regs) {
-                return Promise.all(regs.map(function (r) { return r.unregister(); }));
-              })
-            );
-          }
-          if (window.caches && caches.keys) {
-            tasks.push(
-              caches.keys().then(function (keys) {
-                return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-              })
-            );
-          }
-          Promise.all(tasks)
-            .catch(function () {})
-            .then(function () { location.reload(); });
-        }
-        window.addEventListener(
-          'error',
-          function (e) {
-            var t = e.target;
-            if (t && t.tagName === 'SCRIPT' && t.src && t.src.indexOf(location.origin) === 0) {
-              recover();
-            }
-          },
-          true
-        );
-        window.addEventListener('vite:preloadError', recover);
-      })();
-    </script>
-  </head>
-  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-cyan-500 selection:text-black min-h-screen overflow-x-hidden font-['Plus_Jakarta_Sans',sans-serif]">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+@import "tailwindcss";
+
+/* ==========================================================================
+   OmniRoster intro animations
+   ========================================================================== */
+
+/* Logo appears at the centre */
+@keyframes omni-logo-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.omni-logo-in {
+  animation: omni-logo-in 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* One soft ring expanding out from the logo */
+@keyframes omni-ring {
+  0%   { opacity: 0.6; transform: scale(0.9); }
+  100% { opacity: 0;   transform: scale(2); }
+}
+.omni-ring {
+  animation: omni-ring 1600ms ease-out 400ms both;
+}
+
+/* Slow drifting background glow */
+@keyframes omni-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -18px, 0); }
+}
+.omni-float {
+  animation: omni-float 9s ease-in-out infinite;
+}
+
+/* "Powered by" text rises in */
+@keyframes omni-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.omni-fade-up {
+  animation: omni-fade-up 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Light sweeping across the brand name */
+@keyframes omni-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+.omni-shimmer-text {
+  background: linear-gradient(
+    110deg,
+    #64748b 30%,
+    #e0f2fe 44%,
+    #38bdf8 50%,
+    #e0f2fe 56%,
+    #64748b 70%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation:
+    omni-fade-up 700ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    omni-shimmer 2.4s ease-in-out 600ms infinite;
+}
+
+/* Thin beam of light expanding from the centre */
+@keyframes omni-beam {
+  from { opacity: 0; transform: scaleX(0); }
+  to   { opacity: 1; transform: scaleX(1); }
+}
+.omni-beam {
+  animation: omni-beam 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Welcome screen zooms toward the viewer and fades away */
+@keyframes omni-zoom-out {
+  from { opacity: 1; transform: scale(1); }
+  to   { opacity: 0; transform: scale(1.6); }
+}
+.omni-zoom-out {
+  animation: omni-zoom-out 800ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  will-change: transform, opacity;
+}
+
+/* Main page settles in underneath (no "forwards" fill, so it leaves no
+   transform behind that could affect pop-ups/modals) */
+@keyframes omni-app-enter {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.omni-app-enter {
+  animation: omni-app-enter 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Respect "reduce motion" settings */
+@media (prefers-reduced-motion: reduce) {
+  .omni-logo-in,
+  .omni-ring,
+  .omni-float,
+  .omni-fade-up,
+  .omni-shimmer-text,
+  .omni-beam,
+  .omni-zoom-out,
+  .omni-app-enter {
+    animation: none !important;
+  }
+}
