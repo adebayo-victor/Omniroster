@@ -120,31 +120,14 @@ async function initServiceWorker(): Promise<void> {
 
     console.log('[PWA] Service Worker registered successfully at:', swUrl);
 
-    // Force an immediate update check to ensure browser drops outdated SW cache
-    try {
-      await registration.update();
-    } catch {
+    // Check for a newer service worker in the background (never blocks the UI)
+    registration.update().catch(() => {
       // ignore offline update error
-    }
+    });
 
-    // If a service worker is updating/installing, tell it to take over
+    // If a newer service worker is waiting, tell it to take over
     if (registration.waiting) {
       registration.waiting.postMessage({ type: 'SKIP_WAITING' });
-    }
-
-    // Wait briefly for controller takeover if not already controlling
-    if (!navigator.serviceWorker.controller) {
-      await new Promise<void>((resolve) => {
-        const timeout = setTimeout(() => resolve(), 600);
-        navigator.serviceWorker.addEventListener(
-          'controllerchange',
-          () => {
-            clearTimeout(timeout);
-            resolve();
-          },
-          { once: true }
-        );
-      });
     }
   } catch (err) {
     console.warn('[PWA] Service Worker registration note (Loopback Guard active):', err);
@@ -154,17 +137,30 @@ async function initServiceWorker(): Promise<void> {
 // ============================================================================
 // 3. Application Bootstrap
 // ============================================================================
-async function bootstrap() {
-  try {
-    // Attempt Service Worker registration without blocking UI mount if it takes time
-    await initServiceWorker();
-  } catch (e) {
-    console.warn('[Bootstrap] SW init note:', e);
-  }
-
+function bootstrap() {
+  // Mount the UI immediately. The Loopback Guard handles /api/* requests until
+  // the Service Worker takes over, so there is no need to wait for it.
   const container = document.getElementById('root');
   if (container) {
     createRoot(container).render(<App />);
+  }
+
+  // App started fine: allow the self-recovery script in index.html to run again
+  // in the future if a later update ever goes wrong.
+  try {
+    sessionStorage.removeItem('omniroster_recovery_attempted');
+  } catch {
+    // ignore storage errors
+  }
+
+  // Register the Service Worker in the background, after the page has loaded
+  const start = () => {
+    initServiceWorker().catch((e) => console.warn('[Bootstrap] SW init note:', e));
+  };
+  if (document.readyState === 'complete') {
+    start();
+  } else {
+    window.addEventListener('load', start, { once: true });
   }
 }
 
