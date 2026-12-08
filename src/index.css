@@ -48,11 +48,13 @@
 .omni-shimmer-text {
   background: linear-gradient(
     110deg,
-    #64748b 30%,
-    #e0f2fe 44%,
-    #38bdf8 50%,
-    #e0f2fe 56%,
-    #64748b 70%
+    #64748b 28%,
+    #fef3c7 40%,
+    #fbbf24 46%,
+    #f97316 50%,
+    #fbbf24 54%,
+    #fef3c7 60%,
+    #64748b 72%
   );
   background-size: 200% 100%;
   -webkit-background-clip: text;
