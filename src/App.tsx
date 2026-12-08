@@ -10,7 +10,10 @@ import { loadFaceApiModels } from './utils/biometrics';
 type AppMode = 'employee_home' | 'punch_in' | 'admin';
 
 export default function App() {
+  // showWelcome: the welcome overlay is still on screen (it stays during the zoom)
+  // entered: the main app is rendered behind it (starts when the zoom begins)
   const [showWelcome, setShowWelcome] = useState<boolean>(true);
+  const [entered, setEntered] = useState<boolean>(false);
   const [isReady, setIsReady] = useState<boolean>(false);
   const [mode, setMode] = useState<AppMode>('employee_home');
   const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
@@ -40,12 +43,14 @@ export default function App() {
       {showWelcome && (
         <StartupWelcomeScreen
           isReady={isReady}
-          onContinue={() => setShowWelcome(false)}
+          onContinue={() => setEntered(true)}
+          onFinished={() => setShowWelcome(false)}
         />
       )}
 
+      <div className={entered ? 'omni-app-enter' : ''}>
       {/* 1. EMPLOYEE HOME SCREEN */}
-      {!showWelcome && mode === 'employee_home' && (
+      {entered && mode === 'employee_home' && (
         <EmployeeHome
           onSelectFolder={(folder) => {
             setSelectedFolder(folder);
@@ -56,7 +61,7 @@ export default function App() {
       )}
 
       {/* 2. PUNCH-IN FLOW (FACE SCAN -> MATCH INFO -> APPROVE -> STATUS) */}
-      {!showWelcome && mode === 'punch_in' && selectedFolder && (
+      {entered && mode === 'punch_in' && selectedFolder && (
         <PunchInFlow
           folder={selectedFolder}
           onBack={() => {
@@ -67,13 +72,15 @@ export default function App() {
       )}
 
       {/* 3. ADMIN MANAGEMENT (MICROSOFT WORD-STYLE RIBBON UI) */}
-      {!showWelcome && mode === 'admin' && (
+      {entered && mode === 'admin' && (
         <AdminLayout
           onExitAdmin={() => {
             setMode('employee_home');
           }}
         />
       )}
+
+      </div>
 
       {/* ADMIN AUTHENTICATION MODAL (WITH FORCED PIN CHANGE ON FIRST RUN) */}
       {showAdminLogin && (
