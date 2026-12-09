@@ -15,7 +15,7 @@ import {
 // Branding (change these two lines if you ever need to)
 // ---------------------------------------------------------------------------
 const LOGO_SRC = '/pwa-192x192.png'; // same image used as the web/app icon
-const POWERED_BY_NAME = 'Deck Lights';
+const POWERED_BY_NAME = 'Techlite';
 
 // ---------------------------------------------------------------------------
 // Animation timeline (milliseconds)
@@ -408,7 +408,7 @@ export const StartupWelcomeScreen: React.FC<StartupWelcomeScreenProps> = ({
                             className="omni-pop absolute left-1/2 -translate-x-1/2 bottom-full mb-3 w-[min(18rem,calc(100vw-3rem))] rounded-xl border border-amber-400/30 bg-slate-800 px-3.5 py-2.5 text-left shadow-2xl shadow-black/40"
                           >
                             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">
-                              In plain English
+                              _________
                             </p>
                             <p className="mt-1 text-[12.5px] leading-relaxed text-slate-100">{feat.plain}</p>
                             <span
