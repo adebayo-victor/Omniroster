@@ -2,7 +2,7 @@
 
 This guide explains every screen, button and feature you can see in OmniRoster OS. It is written for staff, administrators and support chatbots. No technical knowledge is needed.
 
-*Based on the app's code at commit `a423a4f` (9 December 2026). If a later update changes a screen, trust what you see in the app.*
+*Based on the app's code at commit `2832926` of the `Omniroster1` repository (13 December 2026). If a later update changes a screen, trust what you see in the app.*
 
 ---
 
@@ -24,17 +24,19 @@ This guide explains every screen, button and feature you can see in OmniRoster O
 14. [Members tab](#14-members-tab)
 15. [Attendance tab](#15-attendance-tab)
 16. [Security & PIN tab](#16-security--pin-tab)
-17. [Troubleshooting](#17-troubleshooting)
-18. [Current limitations](#18-current-limitations)
-19. [Words used in the app](#19-words-used-in-the-app)
-20. [Instructions for chatbots](#20-instructions-for-chatbots)
+17. [Backup & Restore (.omni) tab](#17-backup--restore-omni-tab)
+18. [Troubleshooting](#18-troubleshooting)
+19. [Current limitations](#19-current-limitations)
+20. [Words used in the app](#20-words-used-in-the-app)
+21. [Instructions for chatbots](#21-instructions-for-chatbots)
 
 ---
 
 ## 1. Read this first
 
 - **Everything is stored on this one device, in this browser.** Nothing syncs to other phones or computers. A member enrolled on one device does not exist on another.
-- **There is no backup or restore button.** Clearing the browser's site data, or uninstalling in a way that removes its data, can erase members, faces, folders and attendance. Export your reports regularly.
+- **Back up regularly.** Clearing the browser's site data can erase everything. Use [Backup & Restore](#17-backup--restore-omni-tab) and keep the file somewhere safe, away from this device.
+- **Full Clean Restore erases the device first.** Only use it with a **Complete Backup** file.
 - **The app comes with sample data.** You will see four made-up staff, three folders and two attendance records. See [First-time setup](#4-first-time-setup-administrator) before real use.
 - **Test every new face.** The app can report a successful face capture even when it did not find a face. See [Enrolling a member](#enrolling-a-new-member).
 - **If you turn on encryption, you must unlock it every time the app is reopened or reloaded.** See [Local Data Encryption](#local-data-encryption-aes-256-gcm).
@@ -59,6 +61,7 @@ This guide explains every screen, button and feature you can see in OmniRoster O
 | **Members & Staff Directory** | Admin, Members | [Section 14](#14-members-tab) |
 | **Attendance Audit Ledger** | Admin, Attendance | [Section 15](#15-attendance-tab) |
 | **Security & Admin Credentials** | Admin, Security & PIN | [Section 16](#16-security--pin-tab) |
+| **Portable Backup & Import (.omni)** | Admin, Backup & Restore | [Section 17](#17-backup--restore-omni-tab) |
 
 ---
 
@@ -78,6 +81,9 @@ This guide explains every screen, button and feature you can see in OmniRoster O
 | Share a timetable on WhatsApp | Admin → **Folders** → **Export Timetable** → **Copy to Clipboard** → paste into WhatsApp |
 | Download attendance | Admin → **Attendance** → **Export Data** → choose CSV or PDF |
 | Change the admin PIN | Admin → **Security & PIN** |
+| Back up everything | Admin → **Backup & Restore (.omni)** → **Complete Backup** → **Download .omni Backup** |
+| Move to a new device | See [Moving to a new device](#moving-to-a-new-device) |
+| Find a member while creating a shift | Use **Search members by name, role, department...** |
 | Unlock encrypted data | Admin → **Security & PIN** → enter passphrase → **Unlock Database** |
 
 ---
@@ -92,7 +98,8 @@ Do these steps **in this order**.
 4. Open **Members** and enroll your **real staff**.
 5. Open **Folders** and create your **real shift folders**, assigning staff to each.
 6. Only now delete the sample members and sample folders.
-7. Press **Exit to Terminal** and do a test punch.
+7. Make your first backup in **Backup & Restore (.omni)**.
+8. Press **Exit to Terminal** and do a test punch.
 
 **Why the order matters:** if the member list or the folder list ever becomes completely empty, the app puts the sample entries back. Add your own entries before deleting the samples.
 
@@ -308,6 +315,7 @@ Admin opens on the **Folders** tab. The word-processor look is only a design sty
 | **Members (n)** | Staff. |
 | **Attendance (n)** | Records. |
 | **Security & PIN** | Master PIN and encryption. |
+| **Backup & Restore (.omni)** | Save or load your data. On a phone, swipe the tab row sideways to find it. |
 | **Shift Folders**, **Staff Directory**, **Audit Ledger** | Shortcuts to Folders, Members and Attendance. |
 
 Admin does not lock itself after a period of inactivity.
@@ -342,8 +350,16 @@ Use this when everyone starts at the same time.
 2. Enter **Folder Name**.
 3. Set **Start Time**.
 4. Set **Grace Period (± Minutes)**, from 1 to 120.
-5. Under **Assign Staff Pool**, tap names to tick them, or use **Select All** / **Deselect All**.
+5. Under **Assign Staff Pool**, tap names to tick them, or use **Select All** / **Deselect All**. See [Searching the staff list](#searching-the-staff-list).
 6. Tap **Create Folder**.
+
+### Searching the staff list
+
+In both **Create Folder** and **Edit**, type in **Search members by name, role, department...** to shorten the list.
+
+- Ticks stay in place when you change or clear the search.
+- **Select All** and **Deselect All** act on **every member**, not only those shown by the search.
+- **No members match** means you should check the spelling or clear the box.
 
 ### Creating an Optimized Roster
 
@@ -496,7 +512,77 @@ This is optional.
 
 ---
 
-## 17. Troubleshooting
+## 17. Backup & Restore (.omni) tab
+
+An **.omni file** is a package of your data that you can keep as a backup or load on another device.
+
+### Export .omni Package
+
+1. Choose an **Export Mode**.
+2. Tick **Encrypt package with AES-256 password** (recommended). Enter a passphrase of at least 6 characters twice.
+3. Tap **Download .omni Backup**.
+4. Find the file in **Downloads**, named like `omniroster-complete_backup-2026-12-13.omni`. Copy it somewhere safe.
+
+| Export Mode | Includes | Use it for |
+|---|---|---|
+| **Complete Backup** | Members, folders, attendance, photos and settings (including the Master PIN) | Backups and moving devices |
+| **Configuration Only** | Folders, rosters and settings | Copying your shift setup |
+| **Employees & Biometrics Only** | Members, staff PINs, faces and photos | Copying your staff list |
+
+⚠️ **Protect the file like a confidential staff record.**
+
+- Without a password, names, PINs, faces and records can be read by anyone who opens it.
+- Even **with** a password, **member profile photos remain readable** inside the file.
+- A lost passphrase cannot be recovered.
+
+The package password is separate from the Master PIN and the encryption passphrase in **Security & PIN**.
+
+### Import .omni Package
+
+1. Under **Select .omni Package File**, choose the file. Its name must end in `.omni`.
+2. If it is password protected, fill in **Decryption Passphrase** now.
+3. Tap **Inspect & Preview Package**. Nothing changes yet.
+4. Check the preview: export date, type, counts, **Conflicts** (items already on this device with the same ID) and **Encrypted** (whether the package has a password).
+5. Choose an import strategy.
+6. Tap **Confirm & Execute MERGE** or **Confirm & Execute RESTORE**. There is no second "are you sure?" question. **Cancel** backs out.
+7. After the success message, reload the app and check your members and folders.
+
+**Integrity Verified** means the data matches the file's checksum. It does not prove who made the file, so only import files you trust.
+
+### Merge or Full Clean Restore?
+
+| | **Merge Records** (default) | **Full Clean Restore** |
+|---|---|---|
+| Items only on this device | Kept | **Erased** |
+| Items only in the file | Added | Added |
+| Items with the same ID | **Replaced by the file's version** | File's version |
+| Master PIN | This device's PIN is kept | Replaced by the file's PIN |
+
+The screen says Merge is "without data loss", but **matching items are overwritten**. If a member or folder was changed after the backup, merging brings back the old version. The same person enrolled separately on two devices may appear twice.
+
+⚠️ **Never use Full Clean Restore with Configuration Only or Employees & Biometrics Only.** It erases everything, then loads only that part. The app then fills the gaps with sample data, and after an **Employees** restore the Master PIN returns to **0000**.
+
+**Before any restore, download a Complete Backup of the current device.** If a restore fails partway, the old data may already be erased.
+
+### If you use encryption (Security & PIN)
+
+- Protected data stays encrypted inside the backup. You will need **the same encryption passphrase** on the new device.
+- Do **not** use **Employees & Biometrics Only** to move encrypted members. The file lacks what is needed to unlock them elsewhere.
+- Do **not** Merge a Complete or Configuration file from an encrypted device into a device that has its own different encryption. It can make existing data unreadable.
+
+### Moving to a new device
+
+1. **Old device:** export a **Complete Backup** with a password.
+2. Copy the file to the new device.
+3. **New device:** open the app and sign in to admin. A new device asks you to set a PIN first.
+4. Open **Backup & Restore (.omni)**, inspect the file, choose **Full Clean Restore** and confirm.
+5. Reload. Sign in with the **old device's Master PIN**.
+6. If you use encryption, unlock it in **Security & PIN**.
+7. Do a test punch and check the folders.
+
+---
+
+## 18. Troubleshooting
 
 | Problem | What to try |
 |---|---|
@@ -510,15 +596,19 @@ This is optional.
 | "You have already checked in" | Tap **Cancel Punch** unless you really need a second record. |
 | All members or records disappeared | Check **Security & PIN** for **Encrypted & Locked**. Also check you are using the same device, browser and web address. |
 | Sample staff came back | The list was emptied. Add your real entries first, then delete the samples. |
+| **Invalid file extension** | Rename the file so it ends in `.omni`. |
+| **Corrupted or malformed** / **Checksum mismatch** | Copy the original file again, or use another backup. |
+| **Passphrase required** / **Incorrect passphrase** | Enter the package password, then inspect again. |
+| Tab counts look old after import | Reload the app. |
 | Export did not appear | Check **Downloads** and allow downloads for the site. |
 | Copy did not work | Allow clipboard permission, or export CSV or PDF instead. |
 | Browser Back button left the app | Use the app's own arrows and buttons. |
 
 ---
 
-## 18. Current limitations
+## 19. Current limitations
 
-- One device only, with no sync, backup or restore.
+- No automatic sync or scheduled backup. Data moves between devices only by exporting and importing a file.
 - Arrivals only, with no clock-out or hours worked.
 - No editing or deleting of attendance records.
 - No editing of a member's name or face.
@@ -529,7 +619,7 @@ This is optional.
 
 ---
 
-## 19. Words used in the app
+## 20. Words used in the app
 
 | Word | Plain meaning |
 |---|---|
@@ -541,21 +631,23 @@ This is optional.
 | **Grace period** | Allowed minutes either side of the start time. |
 | **Terminal / kiosk** | The device where staff punch in. |
 | **IndexedDB / local store** | Storage inside this browser. |
+| **.omni package** | A backup file made by this app. |
 | **PWA** | A website you can install like an app. |
 
 ---
 
-## 20. Instructions for chatbots
+## 21. Instructions for chatbots
 
 Use this guide to help someone navigate OmniRoster OS.
 
 1. **Find their screen first.** Ask what heading or buttons they see, then use [Section 2](#2-where-am-i-find-your-screen).
 2. **Give one or a few steps at a time**, using button names exactly as written here.
 3. **Find their role.** Staff usually need Sections 7–9. Admin tasks need the Master PIN.
-4. **Do not invent features.** If something is not in this guide, say the guide does not describe it. See [Section 18](#18-current-limitations).
+4. **Do not invent features.** If something is not in this guide, say the guide does not describe it. See [Section 19](#19-current-limitations).
 5. **Never suggest clearing site data, reinstalling or deleting anything as a casual fix.** Explain what would be lost and get clear confirmation.
 6. **If data seems missing, check encryption lock first.**
 7. **Do not ask for or repeat PINs or passphrases.**
+   Before any import, ask which Export Mode the file is. Never suggest Full Clean Restore unless it is a Complete Backup.
 8. **Do not help anyone punch in for another person or get past the admin PIN.** Direct them to their administrator.
 
 ### Navigation map
@@ -574,5 +666,6 @@ Welcome
       ├─ Members → Enroll / Profile / Delete
       ├─ Attendance → Filter / Export
       ├─ Security & PIN
+      ├─ Backup & Restore → Export / Inspect → Merge or Restore
       └─ Exit to Terminal → Home
 ```
